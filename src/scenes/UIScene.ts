@@ -102,15 +102,25 @@ export default class UIScene extends Phaser.Scene {
     this.fBtnGfx     = this.add.graphics().setDepth(60);
     this.drawButtons(false, false);
 
-    // Button labels (static text above graphics)
-    this.add.text(F_BTN.x, F_BTN.y + F_BTN.r + 10, 'CAR', {
-      fontSize: '11px', fontFamily: 'monospace', color: '#ffdd88',
-      stroke: '#000', strokeThickness: 2,
-    }).setOrigin(0.5, 0).setDepth(62);
-    this.add.text(SHOOT_BTN.x, SHOOT_BTN.y + SHOOT_BTN.r + 10, 'FIRE', {
-      fontSize: '11px', fontFamily: 'monospace', color: '#ff8888',
-      stroke: '#000', strokeThickness: 2,
-    }).setOrigin(0.5, 0).setDepth(62);
+    // Button labels (inside buttons)
+    this.add.text(F_BTN.x, F_BTN.y, 'CAR', {
+      fontSize: '14px', fontFamily: 'monospace', color: '#ffffff',
+      stroke: '#000', strokeThickness: 3,
+    }).setOrigin(0.5).setDepth(62);
+    this.add.text(SHOOT_BTN.x, SHOOT_BTN.y, 'FIRE', {
+      fontSize: '15px', fontFamily: 'monospace', color: '#ffffff',
+      stroke: '#000', strokeThickness: 3,
+    }).setOrigin(0.5).setDepth(62);
+
+    // Static joystick zone hint (bottom-left)
+    const joyHint = this.add.graphics().setDepth(59);
+    joyHint.lineStyle(2, 0xffffff, 0.2);
+    joyHint.strokeCircle(100, GAME_HEIGHT - 100, JOY_RADIUS);
+    joyHint.fillStyle(0xffffff, 0.05);
+    joyHint.fillCircle(100, GAME_HEIGHT - 100, JOY_RADIUS);
+    this.add.text(100, GAME_HEIGHT - 100, '🕹', {
+      fontSize: '28px',
+    }).setOrigin(0.5).setDepth(59).setAlpha(0.4);
 
     // ── Pointer events ───────────────────────────────────────────────────
     this.input.on('pointerdown',    this.onDown,    this);
@@ -227,22 +237,16 @@ export default class UIScene extends Phaser.Scene {
   private drawButtons(shootPressed: boolean, fPressed: boolean) {
     // Shoot button
     this.shootBtnGfx.clear();
-    this.shootBtnGfx.fillStyle(0xff3333, shootPressed ? 0.85 : 0.45);
+    this.shootBtnGfx.fillStyle(0xcc0000, shootPressed ? 1.0 : 0.75);
     this.shootBtnGfx.fillCircle(SHOOT_BTN.x, SHOOT_BTN.y, SHOOT_BTN.r);
-    this.shootBtnGfx.lineStyle(2, 0xff6666, 0.8);
+    this.shootBtnGfx.lineStyle(3, 0xff4444, 1.0);
     this.shootBtnGfx.strokeCircle(SHOOT_BTN.x, SHOOT_BTN.y, SHOOT_BTN.r);
-
-    // Shoot label
-    this.shootBtnGfx.fillStyle(0xffffff, 0.9);
-    // Draw a simple crosshair
-    this.shootBtnGfx.fillRect(SHOOT_BTN.x - 14, SHOOT_BTN.y - 2, 28, 4);
-    this.shootBtnGfx.fillRect(SHOOT_BTN.x - 2, SHOOT_BTN.y - 14, 4, 28);
 
     // F button
     this.fBtnGfx.clear();
-    this.fBtnGfx.fillStyle(0xffaa00, fPressed ? 0.85 : 0.45);
+    this.fBtnGfx.fillStyle(0xcc6600, fPressed ? 1.0 : 0.75);
     this.fBtnGfx.fillCircle(F_BTN.x, F_BTN.y, F_BTN.r);
-    this.fBtnGfx.lineStyle(2, 0xffdd44, 0.8);
+    this.fBtnGfx.lineStyle(3, 0xffaa00, 1.0);
     this.fBtnGfx.strokeCircle(F_BTN.x, F_BTN.y, F_BTN.r);
   }
 

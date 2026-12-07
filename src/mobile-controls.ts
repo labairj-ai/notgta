@@ -1,6 +1,6 @@
 // DOM-overlay mobile controls.
-// Uses fixed viewport-relative positioning — no canvas size math needed.
-// Activated by GameScene on start, deactivated on shutdown.
+// Buttons and joystick are positioned WITHIN the game canvas area,
+// calculated from canvas.getBoundingClientRect() with rAF retry until valid.
 
 export const joyState = { x: 0, y: 0 }; // -1..1
 export let   fireDown = false;
@@ -10,38 +10,39 @@ export function consumeCarPress(): boolean {
   const v = _carQueued; _carQueued = false; return v;
 }
 
-const JOY_TRAVEL = 72; // max thumb displacement in CSS px
+const JOY_TRAVEL = 72;
 
 let joyActive   = false;
 let joyTouchId: number | null = null;
 let joyOriginX  = 0;
 let joyOriginY  = 0;
 
-let joyZoneEl: HTMLElement | null   = null;
-let fireBtnEl: HTMLElement | null   = null;
-let carBtnEl:  HTMLElement | null   = null;
-let joyCtx:    CanvasRenderingContext2D | null = null;
+let _joyZone: HTMLElement | null = null;
+let _fireBtn: HTMLElement | null = null;
+let _carBtn:  HTMLElement | null = null;
+let _joyHint: HTMLElement | null = null;
+let _joyCtx:  CanvasRenderingContext2D | null = null;
+let _canvas:  HTMLCanvasElement | null = null;
 
+// ── Draw joystick ring + thumb ────────────────────────────────────────────
 function drawJoy(active: boolean, ox: number, oy: number, tx: number, ty: number) {
-  if (!joyCtx) return;
-  joyCtx.clearRect(0, 0, joyCtx.canvas.width, joyCtx.canvas.height);
+  if (!_joyCtx) return;
+  _joyCtx.clearRect(0, 0, _joyCtx.canvas.width, _joyCtx.canvas.height);
   if (!active) return;
-  // base ring
-  joyCtx.beginPath();
-  joyCtx.arc(ox, oy, JOY_TRAVEL, 0, Math.PI * 2);
-  joyCtx.strokeStyle = 'rgba(255,255,255,0.45)';
-  joyCtx.lineWidth   = 3;
-  joyCtx.stroke();
-  joyCtx.fillStyle = 'rgba(255,255,255,0.1)';
-  joyCtx.fill();
-  // thumb
-  joyCtx.beginPath();
-  joyCtx.arc(tx, ty, 32, 0, Math.PI * 2);
-  joyCtx.fillStyle   = 'rgba(255,255,255,0.7)';
-  joyCtx.fill();
-  joyCtx.strokeStyle = 'rgba(255,215,0,1)';
-  joyCtx.lineWidth   = 3;
-  joyCtx.stroke();
+  _joyCtx.beginPath();
+  _joyCtx.arc(ox, oy, JOY_TRAVEL, 0, Math.PI * 2);
+  _joyCtx.strokeStyle = 'rgba(255,255,255,0.45)';
+  _joyCtx.lineWidth   = 3;
+  _joyCtx.stroke();
+  _joyCtx.fillStyle = 'rgba(255,255,255,0.1)';
+  _joyCtx.fill();
+  _joyCtx.beginPath();
+  _joyCtx.arc(tx, ty, 32, 0, Math.PI * 2);
+  _joyCtx.fillStyle   = 'rgba(255,255,255,0.7)';
+  _joyCtx.fill();
+  _joyCtx.strokeStyle = 'rgba(255,215,0,1)';
+  _joyCtx.lineWidth   = 3;
+  _joyCtx.stroke();
 }
 
 function calcJoy(dx: number, dy: number) {
@@ -53,80 +54,142 @@ function calcJoy(dx: number, dy: number) {
   joyState.y = Math.sin(a) * norm;
 }
 
+// ── Enable / disable ──────────────────────────────────────────────────────
 export function enableMobileControls(): void {
-  if (joyZoneEl) joyZoneEl.style.pointerEvents = 'auto';
-  if (fireBtnEl) fireBtnEl.style.pointerEvents  = 'auto';
-  if (carBtnEl)  carBtnEl.style.pointerEvents   = 'auto';
+  if (_joyZone) _joyZone.style.pointerEvents = 'auto';
+  if (_fireBtn) _fireBtn.style.pointerEvents  = 'auto';
+  if (_carBtn)  _carBtn.style.pointerEvents   = 'auto';
 }
 
 export function disableMobileControls(): void {
-  if (joyZoneEl) joyZoneEl.style.pointerEvents = 'none';
-  if (fireBtnEl) fireBtnEl.style.pointerEvents  = 'none';
-  if (carBtnEl)  carBtnEl.style.pointerEvents   = 'none';
+  if (_joyZone) _joyZone.style.pointerEvents = 'none';
+  if (_fireBtn) _fireBtn.style.pointerEvents  = 'none';
+  if (_carBtn)  _carBtn.style.pointerEvents   = 'none';
   joyActive = false; joyTouchId = null;
   joyState.x = 0; joyState.y = 0;
   fireDown   = false; _carQueued = false;
   drawJoy(false, 0, 0, 0, 0);
 }
 
-export function initMobileControls(): void {
-  // ── Full-screen overlay ───────────────────────────────────────────────────
+// ── Layout: position everything inside the actual canvas rect ─────────────
+function relayout() {
+  if (!_canvas) return;
+  const r = _canvas.getBoundingClientRect();
+  if (r.width < 10) {
+    // Canvas not laid out yet — retry next frame
+    requestAnimationFrame(relayout);
+    return;
+  }
+
+  const sx  = r.width / 800;
+  const sy  = r.height / 600;
+  const MIN = 26; // minimum button radius in px
+
+  // Resize joystick draw canvas
+  if (_joyCtx) {
+    _joyCtx.canvas.width  = window.innerWidth;
+    _joyCtx.canvas.height = window.innerHeight;
+  }
+
+  // Joystick zone — left half of game canvas
+  if (_joyZone) {
+    _joyZone.style.left   = r.left + 'px';
+    _joyZone.style.top    = r.top  + 'px';
+    _joyZone.style.width  = (r.width / 2) + 'px';
+    _joyZone.style.height = r.height + 'px';
+  }
+
+  // Joystick hint ring — game coord (100, 500), radius 60
+  if (_joyHint) {
+    const hr = Math.max(MIN, 60 * sx);
+    circlePos(_joyHint, r.left + 100 * sx, r.top + 500 * sy, hr);
+    _joyHint.style.fontSize = Math.max(16, hr * 0.72) + 'px';
+  }
+
+  // FIRE button — game coord (555, 545), radius 44
+  if (_fireBtn) {
+    const fr = Math.max(MIN, 44 * sx);
+    circlePos(_fireBtn, r.left + 555 * sx, r.top + 545 * sy, fr);
+    _fireBtn.style.fontSize = Math.max(11, fr * 0.42) + 'px';
+  }
+
+  // CAR button — game coord (460, 490), radius 34
+  if (_carBtn) {
+    const cr = Math.max(MIN, 34 * sx);
+    circlePos(_carBtn, r.left + 460 * sx, r.top + 490 * sy, cr);
+    _carBtn.style.fontSize = Math.max(11, cr * 0.42) + 'px';
+  }
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────
+export function initMobileControls(canvas: HTMLCanvasElement): void {
+  _canvas = canvas;
+
+  // Full-screen overlay — just a container, pointer-events:none so canvas
+  // receives events everywhere except on our interactive child elements.
   const overlay = document.createElement('div');
-  overlay.style.cssText = [
-    'position:fixed', 'top:0', 'right:0', 'bottom:0', 'left:0',
-    'z-index:9999', 'pointer-events:none', 'overflow:hidden',
-  ].join(';');
+  overlay.style.position = 'fixed';
+  overlay.style.top      = '0';
+  overlay.style.left     = '0';
+  overlay.style.right    = '0';
+  overlay.style.bottom   = '0';
+  overlay.style.zIndex   = '9999';
+  overlay.style.pointerEvents = 'none';
+  overlay.style.overflow = 'hidden';
   document.body.appendChild(overlay);
 
-  // ── Joystick draw canvas ──────────────────────────────────────────────────
+  // Joystick draw canvas
   const joyCanvas = document.createElement('canvas');
-  joyCanvas.style.cssText = 'position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;';
+  joyCanvas.style.position = 'fixed';
+  joyCanvas.style.top      = '0';
+  joyCanvas.style.left     = '0';
+  joyCanvas.style.width    = '100%';
+  joyCanvas.style.height   = '100%';
+  joyCanvas.style.pointerEvents = 'none';
+  joyCanvas.width  = window.innerWidth;
+  joyCanvas.height = window.innerHeight;
   overlay.appendChild(joyCanvas);
-  joyCtx = joyCanvas.getContext('2d')!;
+  _joyCtx = joyCanvas.getContext('2d');
 
-  const resizeJoyCanvas = () => {
-    joyCanvas.width  = window.innerWidth;
-    joyCanvas.height = window.innerHeight;
-  };
-  resizeJoyCanvas();
-  window.addEventListener('resize', resizeJoyCanvas);
-
-  // ── Joystick zone (bottom-left, starts disabled) ──────────────────────────
+  // Joystick zone (left half of canvas, starts non-interactive)
   const zone = document.createElement('div');
-  zone.style.cssText = [
-    'position:absolute', 'bottom:0', 'left:0',
-    'width:45%', 'height:55%',
-    'pointer-events:none',          // enabled by enableMobileControls()
-  ].join(';');
+  zone.style.position     = 'fixed';
+  zone.style.pointerEvents = 'none';
   overlay.appendChild(zone);
-  joyZoneEl = zone;
+  _joyZone = zone;
 
-  // ── Joystick hint ring ────────────────────────────────────────────────────
+  // Joystick hint ring
   const hint = document.createElement('div');
-  hint.style.cssText = [
-    'position:absolute', 'bottom:30px', 'left:30px',
-    'width:80px', 'height:80px', 'border-radius:50%',
-    'border:3px solid rgba(255,255,255,0.3)',
-    'background:rgba(255,255,255,0.07)',
-    'display:flex', 'align-items:center', 'justify-content:center',
-    'pointer-events:none', 'font-size:36px',
-  ].join(';');
+  hint.style.position     = 'fixed';
+  hint.style.borderRadius = '50%';
+  hint.style.border       = '3px solid rgba(255,255,255,0.3)';
+  hint.style.background   = 'rgba(255,255,255,0.07)';
+  hint.style.display      = 'flex';
+  hint.style.alignItems   = 'center';
+  hint.style.justifyContent = 'center';
+  hint.style.pointerEvents = 'none';
   hint.textContent = '🕹';
   overlay.appendChild(hint);
+  _joyHint = hint;
 
-  // ── FIRE button ───────────────────────────────────────────────────────────
+  // FIRE button
   const fire = makeBtn('FIRE', '#cc0000', '#ff4444');
-  fire.style.cssText += ';position:absolute;bottom:30px;right:30px;width:84px;height:84px;';
   overlay.appendChild(fire);
-  fireBtnEl = fire;
+  _fireBtn = fire;
 
-  // ── CAR button ────────────────────────────────────────────────────────────
+  // CAR button
   const car = makeBtn('CAR', '#cc6600', '#ffaa00');
-  car.style.cssText += ';position:absolute;bottom:90px;right:130px;width:68px;height:68px;';
   overlay.appendChild(car);
-  carBtnEl = car;
+  _carBtn = car;
 
-  // ── Joystick touch ────────────────────────────────────────────────────────
+  // ── Layout (retry until canvas has real dimensions) ─────────────────────
+  relayout();
+  setTimeout(relayout, 200);
+  setTimeout(relayout, 800);
+
+  window.addEventListener('resize', relayout);
+
+  // ── Joystick zone events ─────────────────────────────────────────────────
   zone.addEventListener('touchstart', (e) => {
     e.preventDefault();
     for (const t of Array.from(e.changedTouches)) {
@@ -168,15 +231,15 @@ export function initMobileControls(): void {
   zone.addEventListener('touchend',    joyRelease, { passive: false });
   zone.addEventListener('touchcancel', joyRelease, { passive: false });
 
-  // Desktop mouse joystick
-  let mouseJoyActive = false;
+  // Desktop mouse joystick (testing)
+  let mouseActive = false;
   zone.addEventListener('mousedown', (e) => {
-    mouseJoyActive = true;
+    mouseActive = true;
     joyOriginX = e.clientX; joyOriginY = e.clientY;
     drawJoy(true, joyOriginX, joyOriginY, joyOriginX, joyOriginY);
   });
   window.addEventListener('mousemove', (e) => {
-    if (!mouseJoyActive) return;
+    if (!mouseActive) return;
     const dx = e.clientX - joyOriginX, dy = e.clientY - joyOriginY;
     calcJoy(dx, dy);
     const dist = Math.min(Math.sqrt(dx * dx + dy * dy), JOY_TRAVEL);
@@ -185,13 +248,13 @@ export function initMobileControls(): void {
             joyOriginX + Math.cos(a) * dist, joyOriginY + Math.sin(a) * dist);
   });
   window.addEventListener('mouseup', () => {
-    if (!mouseJoyActive) return;
-    mouseJoyActive = false;
+    if (!mouseActive) return;
+    mouseActive = false;
     joyState.x = 0; joyState.y = 0;
     drawJoy(false, 0, 0, 0, 0);
   });
 
-  // ── FIRE touch ────────────────────────────────────────────────────────────
+  // ── FIRE button events ────────────────────────────────────────────────────
   fire.addEventListener('touchstart', (e) => {
     e.preventDefault(); fireDown = true; setPressed(fire, true);
   }, { passive: false });
@@ -200,7 +263,7 @@ export function initMobileControls(): void {
   fire.addEventListener('mousedown', () => { fireDown = true;  });
   fire.addEventListener('mouseup',   () => { fireDown = false; });
 
-  // ── CAR touch ─────────────────────────────────────────────────────────────
+  // ── CAR button events ─────────────────────────────────────────────────────
   car.addEventListener('touchstart', (e) => {
     e.preventDefault(); _carQueued = true; setPressed(car, true);
   }, { passive: false });
@@ -209,34 +272,40 @@ export function initMobileControls(): void {
   car.addEventListener('mousedown', () => { _carQueued = true; });
 }
 
+// ── Helpers ───────────────────────────────────────────────────────────────
+
 function makeBtn(label: string, bg: string, border: string): HTMLElement {
   const el = document.createElement('div');
   el.textContent = label;
-  // base styles — position/size overridden by caller
-  el.style.cssText = [
-    'border-radius:50%',
-    `background:${bg}`,
-    `border:4px solid ${border}`,
-    'color:#fff',
-    'font-family:monospace',
-    'font-weight:bold',
-    'font-size:17px',
-    'display:flex',
-    'align-items:center',
-    'justify-content:center',
-    'pointer-events:none',          // starts disabled
-    'user-select:none',
-    '-webkit-user-select:none',
-    'touch-action:none',
-    'opacity:0.9',
-    'text-shadow:0 1px 4px rgba(0,0,0,0.9)',
-    'box-shadow:0 3px 12px rgba(0,0,0,0.6)',
-    'transition:transform 0.05s, opacity 0.05s',
-  ].join(';');
+  el.style.position       = 'fixed';
+  el.style.borderRadius   = '50%';
+  el.style.background     = bg;
+  el.style.border         = `4px solid ${border}`;
+  el.style.color          = '#fff';
+  el.style.fontFamily     = 'monospace';
+  el.style.fontWeight     = 'bold';
+  el.style.display        = 'flex';
+  el.style.alignItems     = 'center';
+  el.style.justifyContent = 'center';
+  el.style.pointerEvents  = 'none';   // enabled by enableMobileControls()
+  el.style.userSelect     = 'none';
+  (el.style as any).webkitUserSelect = 'none';
+  el.style.touchAction    = 'none';
+  el.style.opacity        = '0.9';
+  el.style.textShadow     = '0 1px 4px rgba(0,0,0,0.9)';
+  el.style.boxShadow      = '0 3px 12px rgba(0,0,0,0.6)';
+  el.style.transition     = 'transform 0.05s, opacity 0.05s';
   return el;
 }
 
+function circlePos(el: HTMLElement, cx: number, cy: number, r: number) {
+  el.style.left   = (cx - r) + 'px';
+  el.style.top    = (cy - r) + 'px';
+  el.style.width  = (r * 2)  + 'px';
+  el.style.height = (r * 2)  + 'px';
+}
+
 function setPressed(el: HTMLElement, on: boolean) {
-  el.style.opacity   = on ? '1'          : '0.9';
+  el.style.opacity   = on ? '1'           : '0.9';
   el.style.transform = on ? 'scale(1.12)' : 'scale(1)';
 }

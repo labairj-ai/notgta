@@ -1,5 +1,6 @@
-// DOM-overlay mobile controls — always on top of Phaser canvas,
-// activated/deactivated by GameScene so the menu remains tappable.
+// DOM-overlay mobile controls.
+// Uses fixed viewport-relative positioning — no canvas size math needed.
+// Activated by GameScene on start, deactivated on shutdown.
 
 export const joyState = { x: 0, y: 0 }; // -1..1
 export let   fireDown = false;
@@ -25,18 +26,20 @@ function drawJoy(active: boolean, ox: number, oy: number, tx: number, ty: number
   if (!joyCtx) return;
   joyCtx.clearRect(0, 0, joyCtx.canvas.width, joyCtx.canvas.height);
   if (!active) return;
+  // base ring
   joyCtx.beginPath();
   joyCtx.arc(ox, oy, JOY_TRAVEL, 0, Math.PI * 2);
-  joyCtx.strokeStyle = 'rgba(255,255,255,0.4)';
+  joyCtx.strokeStyle = 'rgba(255,255,255,0.45)';
   joyCtx.lineWidth   = 3;
   joyCtx.stroke();
-  joyCtx.fillStyle = 'rgba(255,255,255,0.08)';
+  joyCtx.fillStyle = 'rgba(255,255,255,0.1)';
   joyCtx.fill();
+  // thumb
   joyCtx.beginPath();
   joyCtx.arc(tx, ty, 32, 0, Math.PI * 2);
-  joyCtx.fillStyle   = 'rgba(255,255,255,0.65)';
+  joyCtx.fillStyle   = 'rgba(255,255,255,0.7)';
   joyCtx.fill();
-  joyCtx.strokeStyle = 'rgba(255,215,0,0.9)';
+  joyCtx.strokeStyle = 'rgba(255,215,0,1)';
   joyCtx.lineWidth   = 3;
   joyCtx.stroke();
 }
@@ -60,91 +63,70 @@ export function disableMobileControls(): void {
   if (joyZoneEl) joyZoneEl.style.pointerEvents = 'none';
   if (fireBtnEl) fireBtnEl.style.pointerEvents  = 'none';
   if (carBtnEl)  carBtnEl.style.pointerEvents   = 'none';
-  // Reset state
-  joyActive = false;
-  joyTouchId = null;
+  joyActive = false; joyTouchId = null;
   joyState.x = 0; joyState.y = 0;
-  fireDown   = false;
-  _carQueued = false;
+  fireDown   = false; _carQueued = false;
   drawJoy(false, 0, 0, 0, 0);
 }
 
-export function initMobileControls(canvas: HTMLCanvasElement): void {
-  // ── Overlay ──────────────────────────────────────────────────────────────
+export function initMobileControls(): void {
+  // ── Full-screen overlay ───────────────────────────────────────────────────
   const overlay = document.createElement('div');
-  overlay.style.cssText = 'position:fixed;inset:0;z-index:999;pointer-events:none;overflow:hidden;';
+  overlay.style.cssText = [
+    'position:fixed', 'top:0', 'right:0', 'bottom:0', 'left:0',
+    'z-index:9999', 'pointer-events:none', 'overflow:hidden',
+  ].join(';');
   document.body.appendChild(overlay);
 
-  // Joystick draw canvas (full-screen transparent)
+  // ── Joystick draw canvas ──────────────────────────────────────────────────
   const joyCanvas = document.createElement('canvas');
-  joyCanvas.style.cssText = 'position:absolute;inset:0;pointer-events:none;';
+  joyCanvas.style.cssText = 'position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;';
   overlay.appendChild(joyCanvas);
   joyCtx = joyCanvas.getContext('2d')!;
 
-  // Joystick hit zone (left half of game canvas, starts disabled)
+  const resizeJoyCanvas = () => {
+    joyCanvas.width  = window.innerWidth;
+    joyCanvas.height = window.innerHeight;
+  };
+  resizeJoyCanvas();
+  window.addEventListener('resize', resizeJoyCanvas);
+
+  // ── Joystick zone (bottom-left, starts disabled) ──────────────────────────
   const zone = document.createElement('div');
-  zone.style.cssText = 'position:absolute;pointer-events:none;';
+  zone.style.cssText = [
+    'position:absolute', 'bottom:0', 'left:0',
+    'width:45%', 'height:55%',
+    'pointer-events:none',          // enabled by enableMobileControls()
+  ].join(';');
   overlay.appendChild(zone);
   joyZoneEl = zone;
 
-  // Joystick hint ring (always visible, non-interactive)
+  // ── Joystick hint ring ────────────────────────────────────────────────────
   const hint = document.createElement('div');
   hint.style.cssText = [
-    'position:absolute', 'border-radius:50%',
-    'border:2px solid rgba(255,255,255,0.22)',
-    'background:rgba(255,255,255,0.05)',
-    'pointer-events:none',
+    'position:absolute', 'bottom:30px', 'left:30px',
+    'width:80px', 'height:80px', 'border-radius:50%',
+    'border:3px solid rgba(255,255,255,0.3)',
+    'background:rgba(255,255,255,0.07)',
     'display:flex', 'align-items:center', 'justify-content:center',
+    'pointer-events:none', 'font-size:36px',
   ].join(';');
   hint.textContent = '🕹';
   overlay.appendChild(hint);
 
-  // FIRE button (starts disabled)
-  const fire = makeBtn('FIRE', '#bb0000', '#ff4444');
+  // ── FIRE button ───────────────────────────────────────────────────────────
+  const fire = makeBtn('FIRE', '#cc0000', '#ff4444');
+  fire.style.cssText += ';position:absolute;bottom:30px;right:30px;width:84px;height:84px;';
   overlay.appendChild(fire);
   fireBtnEl = fire;
 
-  // CAR button (starts disabled)
-  const car = makeBtn('CAR', '#bb5500', '#ffaa00');
+  // ── CAR button ────────────────────────────────────────────────────────────
+  const car = makeBtn('CAR', '#cc6600', '#ffaa00');
+  car.style.cssText += ';position:absolute;bottom:90px;right:130px;width:68px;height:68px;';
   overlay.appendChild(car);
   carBtnEl = car;
 
-  // ── Layout (recalculate on resize) ───────────────────────────────────────
-  const relayout = () => {
-    const r  = canvas.getBoundingClientRect();
-    const sx = r.width  / 800;
-    const sy = r.height / 600;
-
-    joyCanvas.width  = window.innerWidth;
-    joyCanvas.height = window.innerHeight;
-
-    // Joystick zone: left half of canvas
-    zone.style.left   = `${r.left}px`;
-    zone.style.top    = `${r.top}px`;
-    zone.style.width  = `${r.width / 2}px`;
-    zone.style.height = `${r.height}px`;
-
-    // Hint ring at game coord (100, 500), radius 60
-    const hr = 60 * sx;
-    posEl(hint, r.left + 100 * sx, r.top + 500 * sy, hr);
-    hint.style.fontSize = `${Math.max(12, hr * 0.9)}px`;
-
-    // FIRE: game coord (555, 545), radius 44
-    const fr = 44 * sx;
-    posEl(fire, r.left + 555 * sx, r.top + 545 * sy, fr);
-    fire.style.fontSize = `${Math.max(9, fr * 0.42)}px`;
-
-    // CAR: game coord (460, 490), radius 34
-    const cr = 34 * sx;
-    posEl(car, r.left + 460 * sx, r.top + 490 * sy, cr);
-    car.style.fontSize = `${Math.max(9, cr * 0.42)}px`;
-  };
-
-  window.addEventListener('resize', relayout);
-  relayout();
-  setTimeout(relayout, 250); // catch Phaser's post-init canvas resize
-
-  // ── Joystick touch ───────────────────────────────────────────────────────
+  // ── Joystick touch ────────────────────────────────────────────────────────
   zone.addEventListener('touchstart', (e) => {
     e.preventDefault();
     for (const t of Array.from(e.changedTouches)) {
@@ -186,7 +168,7 @@ export function initMobileControls(canvas: HTMLCanvasElement): void {
   zone.addEventListener('touchend',    joyRelease, { passive: false });
   zone.addEventListener('touchcancel', joyRelease, { passive: false });
 
-  // Desktop mouse joystick (for local testing)
+  // Desktop mouse joystick
   let mouseJoyActive = false;
   zone.addEventListener('mousedown', (e) => {
     mouseJoyActive = true;
@@ -209,56 +191,52 @@ export function initMobileControls(canvas: HTMLCanvasElement): void {
     drawJoy(false, 0, 0, 0, 0);
   });
 
-  // ── FIRE button ──────────────────────────────────────────────────────────
+  // ── FIRE touch ────────────────────────────────────────────────────────────
   fire.addEventListener('touchstart', (e) => {
-    e.preventDefault();
-    fireDown = true;
-    setPressed(fire, true);
+    e.preventDefault(); fireDown = true; setPressed(fire, true);
   }, { passive: false });
   fire.addEventListener('touchend',    () => { fireDown = false; setPressed(fire, false); });
   fire.addEventListener('touchcancel', () => { fireDown = false; setPressed(fire, false); });
   fire.addEventListener('mousedown', () => { fireDown = true;  });
   fire.addEventListener('mouseup',   () => { fireDown = false; });
 
-  // ── CAR button ───────────────────────────────────────────────────────────
+  // ── CAR touch ─────────────────────────────────────────────────────────────
   car.addEventListener('touchstart', (e) => {
-    e.preventDefault();
-    _carQueued = true;
-    setPressed(car, true);
+    e.preventDefault(); _carQueued = true; setPressed(car, true);
   }, { passive: false });
   car.addEventListener('touchend',    () => { setPressed(car, false); });
   car.addEventListener('touchcancel', () => { setPressed(car, false); });
   car.addEventListener('mousedown', () => { _carQueued = true; });
 }
 
-// ── Helpers ──────────────────────────────────────────────────────────────────
-
 function makeBtn(label: string, bg: string, border: string): HTMLElement {
   const el = document.createElement('div');
   el.textContent = label;
+  // base styles — position/size overridden by caller
   el.style.cssText = [
-    'position:absolute', 'border-radius:50%',
-    `background:${bg}`, `border:3px solid ${border}`,
-    'color:#fff', 'font-family:monospace', 'font-weight:bold',
-    'display:flex', 'align-items:center', 'justify-content:center',
-    'pointer-events:none',           // starts disabled
-    'user-select:none', '-webkit-user-select:none', 'touch-action:none',
-    'opacity:0.88',
+    'border-radius:50%',
+    `background:${bg}`,
+    `border:4px solid ${border}`,
+    'color:#fff',
+    'font-family:monospace',
+    'font-weight:bold',
+    'font-size:17px',
+    'display:flex',
+    'align-items:center',
+    'justify-content:center',
+    'pointer-events:none',          // starts disabled
+    'user-select:none',
+    '-webkit-user-select:none',
+    'touch-action:none',
+    'opacity:0.9',
     'text-shadow:0 1px 4px rgba(0,0,0,0.9)',
-    'box-shadow:0 2px 10px rgba(0,0,0,0.6)',
+    'box-shadow:0 3px 12px rgba(0,0,0,0.6)',
     'transition:transform 0.05s, opacity 0.05s',
   ].join(';');
   return el;
 }
 
-function posEl(el: HTMLElement, cx: number, cy: number, r: number) {
-  el.style.left   = `${cx - r}px`;
-  el.style.top    = `${cy - r}px`;
-  el.style.width  = `${r * 2}px`;
-  el.style.height = `${r * 2}px`;
-}
-
 function setPressed(el: HTMLElement, on: boolean) {
-  el.style.opacity   = on ? '1'        : '0.88';
-  el.style.transform = on ? 'scale(1.1)' : 'scale(1)';
+  el.style.opacity   = on ? '1'          : '0.9';
+  el.style.transform = on ? 'scale(1.12)' : 'scale(1)';
 }

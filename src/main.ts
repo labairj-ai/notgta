@@ -28,4 +28,4 @@ const config: Phaser.Types.Core.GameConfig = {
 };
 
 const game = new Phaser.Game(config);
-game.events.once('ready', () => initMobileControls(game.canvas));
+game.events.once('ready', () => initMobileControls());

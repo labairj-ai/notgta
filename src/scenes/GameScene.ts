@@ -248,17 +248,26 @@ export default class GameScene extends Phaser.Scene {
 
     this.keyFJustDown = Phaser.Input.Keyboard.JustDown(this.keyF);
 
+    // Consume mobile F press from registry
+    const mobileFPress = this.game.registry.get('mobileFPress') as boolean;
+    if (mobileFPress) {
+      this.game.registry.set('mobileFPress', false);
+      this.keyFJustDown = true;
+    }
+
+    const mobileShoot = this.game.registry.get('mobileShoot') as boolean;
+
     if (this.state.inCar) {
       this.updateCarDriving(dt);
       this.checkEnterExitCar();
       this.updateRunOverPeds();
-      if (Phaser.Input.Keyboard.JustDown(this.keyShift) && this.state.ammo > 0) {
+      if ((Phaser.Input.Keyboard.JustDown(this.keyShift) || mobileShoot) && this.state.ammo > 0 && this.shootCooldown <= 0) {
         this.shootDriveby();
       }
     } else {
       this.updateFootMovement(dt);
       this.checkEnterExitCar();
-      if (Phaser.Input.Keyboard.JustDown(this.keySpace) && this.state.ammo > 0 && this.shootCooldown <= 0) {
+      if ((Phaser.Input.Keyboard.JustDown(this.keySpace) || mobileShoot) && this.state.ammo > 0 && this.shootCooldown <= 0) {
         this.shootBullet(this.player.x, this.player.y, this.playerAngle);
         this.state.ammo--;
         this.shootCooldown = 350;
@@ -281,10 +290,12 @@ export default class GameScene extends Phaser.Scene {
 
   // ─── Car Driving ──────────────────────────────────────────────────────────
   private updateCarDriving(dt: number) {
-    const up = this.cursors.up.isDown || this.keyW.isDown;
-    const down = this.cursors.down.isDown || this.keyS.isDown;
-    const left = this.cursors.left.isDown || this.keyA.isDown;
-    const right = this.cursors.right.isDown || this.keyD.isDown;
+    const joy = this.game.registry.get('mobileJoy') as { x: number; y: number } | null;
+    const jx = joy?.x ?? 0, jy = joy?.y ?? 0;
+    const up    = this.cursors.up.isDown    || this.keyW.isDown || jy < -0.25;
+    const down  = this.cursors.down.isDown  || this.keyS.isDown || jy >  0.25;
+    const left  = this.cursors.left.isDown  || this.keyA.isDown || jx < -0.25;
+    const right = this.cursors.right.isDown || this.keyD.isDown || jx >  0.25;
 
     if (up) {
       this.playerSpeed = Math.min(this.playerSpeed + PLAYER_ACCEL * dt, PLAYER_MAX_SPEED);
@@ -311,16 +322,24 @@ export default class GameScene extends Phaser.Scene {
 
   // ─── Foot Movement ────────────────────────────────────────────────────────
   private updateFootMovement(dt: number) {
-    const up = this.cursors.up.isDown || this.keyW.isDown;
-    const down = this.cursors.down.isDown || this.keyS.isDown;
-    const left = this.cursors.left.isDown || this.keyA.isDown;
-    const right = this.cursors.right.isDown || this.keyD.isDown;
+    const joy = this.game.registry.get('mobileJoy') as { x: number; y: number } | null;
+    const jx = joy?.x ?? 0, jy = joy?.y ?? 0;
+    const up    = this.cursors.up.isDown    || this.keyW.isDown || jy < -0.25;
+    const down  = this.cursors.down.isDown  || this.keyS.isDown || jy >  0.25;
+    const left  = this.cursors.left.isDown  || this.keyA.isDown || jx < -0.25;
+    const right = this.cursors.right.isDown || this.keyD.isDown || jx >  0.25;
 
     let vx = 0, vy = 0;
-    if (up)    vy = -PLAYER_FOOT_SPEED;
-    if (down)  vy =  PLAYER_FOOT_SPEED;
-    if (left)  vx = -PLAYER_FOOT_SPEED;
-    if (right) vx =  PLAYER_FOOT_SPEED;
+    // Analog foot movement from joystick
+    if (Math.abs(jx) > 0.25 || Math.abs(jy) > 0.25) {
+      vx = jx * PLAYER_FOOT_SPEED;
+      vy = jy * PLAYER_FOOT_SPEED;
+    } else {
+      if (up)    vy = -PLAYER_FOOT_SPEED;
+      if (down)  vy =  PLAYER_FOOT_SPEED;
+      if (left)  vx = -PLAYER_FOOT_SPEED;
+      if (right) vx =  PLAYER_FOOT_SPEED;
+    }
 
     // Normalize diagonal
     if (vx !== 0 && vy !== 0) { vx *= 0.707; vy *= 0.707; }

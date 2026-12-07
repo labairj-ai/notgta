@@ -5,6 +5,7 @@ import MenuScene from './scenes/MenuScene';
 import GameScene from './scenes/GameScene';
 import UIScene from './scenes/UIScene';
 import GameOverScene from './scenes/GameOverScene';
+import { initMobileControls } from './mobile-controls';
 
 const config: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
@@ -26,4 +27,5 @@ const config: Phaser.Types.Core.GameConfig = {
   },
 };
 
-new Phaser.Game(config);
+const game = new Phaser.Game(config);
+game.events.once('ready', () => initMobileControls(game.canvas));

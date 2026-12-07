@@ -13,6 +13,7 @@ import {
   CIV_COLORS,
 } from '../constants';
 import { generateCity, getTileTypeAt, randomRoadPos, randomSidewalkPos, TileType, type CityData } from '../city';
+import { joyState, fireDown, consumeCarPress, enableMobileControls, disableMobileControls } from '../mobile-controls';
 
 interface PedData {
   sprite: Phaser.GameObjects.Sprite;
@@ -107,6 +108,8 @@ export default class GameScene extends Phaser.Scene {
     this.cameras.main.startFollow(this.player, true, 0.12, 0.12);
     this.cameras.main.setBounds(0, 0, WORLD_SIZE, WORLD_SIZE);
     this.scene.launch('UIScene', { gameScene: this });
+    enableMobileControls();
+    this.events.once('shutdown', () => disableMobileControls());
   }
 
   // ─── Tilemap ──────────────────────────────────────────────────────────────
@@ -248,14 +251,10 @@ export default class GameScene extends Phaser.Scene {
 
     this.keyFJustDown = Phaser.Input.Keyboard.JustDown(this.keyF);
 
-    // Consume mobile F press from registry
-    const mobileFPress = this.game.registry.get('mobileFPress') as boolean;
-    if (mobileFPress) {
-      this.game.registry.set('mobileFPress', false);
-      this.keyFJustDown = true;
-    }
+    // Consume mobile CAR press
+    if (consumeCarPress()) this.keyFJustDown = true;
 
-    const mobileShoot = this.game.registry.get('mobileShoot') as boolean;
+    const mobileShoot = fireDown;
 
     if (this.state.inCar) {
       this.updateCarDriving(dt);
@@ -290,8 +289,7 @@ export default class GameScene extends Phaser.Scene {
 
   // ─── Car Driving ──────────────────────────────────────────────────────────
   private updateCarDriving(dt: number) {
-    const joy = this.game.registry.get('mobileJoy') as { x: number; y: number } | null;
-    const jx = joy?.x ?? 0, jy = joy?.y ?? 0;
+    const jx = joyState.x, jy = joyState.y;
     const up    = this.cursors.up.isDown    || this.keyW.isDown || jy < -0.25;
     const down  = this.cursors.down.isDown  || this.keyS.isDown || jy >  0.25;
     const left  = this.cursors.left.isDown  || this.keyA.isDown || jx < -0.25;
@@ -322,8 +320,7 @@ export default class GameScene extends Phaser.Scene {
 
   // ─── Foot Movement ────────────────────────────────────────────────────────
   private updateFootMovement(dt: number) {
-    const joy = this.game.registry.get('mobileJoy') as { x: number; y: number } | null;
-    const jx = joy?.x ?? 0, jy = joy?.y ?? 0;
+    const jx = joyState.x, jy = joyState.y;
     const up    = this.cursors.up.isDown    || this.keyW.isDown || jy < -0.25;
     const down  = this.cursors.down.isDown  || this.keyS.isDown || jy >  0.25;
     const left  = this.cursors.left.isDown  || this.keyA.isDown || jx < -0.25;

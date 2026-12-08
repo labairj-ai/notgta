@@ -6,7 +6,14 @@
   <title>NotGTA</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    body { background: #111; display: flex; justify-content: center; align-items: center; min-height: 100vh; overflow: hidden; }
+    html { height: 100%; }
+    body {
+      /* position:fixed+inset avoids the iOS Safari 100vh-includes-chrome bug */
+      position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+      background: #111;
+      display: flex; justify-content: center; align-items: center;
+      overflow: hidden;
+    }
     canvas { display: block; image-rendering: pixelated; }
 
     /* ── Landscape enforcement ─────────────────────────────────────── */

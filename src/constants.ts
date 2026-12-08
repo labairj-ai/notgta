@@ -1,5 +1,10 @@
-export const GAME_WIDTH = 800;
-export const GAME_HEIGHT = 600;
+export let GAME_WIDTH = 800;
+export let GAME_HEIGHT = 600;
+
+export function setGameDimensions(w: number, h: number) {
+  GAME_WIDTH  = w;
+  GAME_HEIGHT = h;
+}
 
 export const TILE_SIZE = 32;
 export const CITY_TILES = 96;          // 8 blocks × 12-tile stride

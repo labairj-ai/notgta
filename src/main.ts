@@ -1,11 +1,14 @@
 import Phaser from 'phaser';
-import { GAME_WIDTH, GAME_HEIGHT } from './constants';
+import { GAME_WIDTH, GAME_HEIGHT, setGameDimensions } from './constants';
 import BootScene from './scenes/BootScene';
 import MenuScene from './scenes/MenuScene';
 import GameScene from './scenes/GameScene';
 import UIScene from './scenes/UIScene';
 import GameOverScene from './scenes/GameOverScene';
 import { initMobileControls } from './mobile-controls';
+
+// Match game resolution to the actual visible viewport so there are no black bars
+setGameDimensions(window.innerWidth, window.innerHeight);
 
 const config: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,

@@ -56,12 +56,17 @@ function calcJoy(dx: number, dy: number) {
 
 // ── Enable / disable ──────────────────────────────────────────────────────
 export function enableMobileControls(): void {
+  const ov = document.getElementById('mobile-controls-overlay');
+  if (ov) ov.style.display = 'block';
   if (_joyZone) _joyZone.style.pointerEvents = 'auto';
   if (_fireBtn) _fireBtn.style.pointerEvents  = 'auto';
   if (_carBtn)  _carBtn.style.pointerEvents   = 'auto';
+  relayout(); // recalculate positions now that canvas is fully laid out
 }
 
 export function disableMobileControls(): void {
+  const ov = document.getElementById('mobile-controls-overlay');
+  if (ov) ov.style.display = 'none';
   if (_joyZone) _joyZone.style.pointerEvents = 'none';
   if (_fireBtn) _fireBtn.style.pointerEvents  = 'none';
   if (_carBtn)  _carBtn.style.pointerEvents   = 'none';
@@ -81,9 +86,9 @@ function relayout() {
     return;
   }
 
-  const sx  = r.width / 800;
-  const sy  = r.height / 600;
-  const MIN = 26; // minimum button radius in px
+  const W   = r.width;
+  const H   = r.height;
+  const MIN = 28; // minimum button radius in px
 
   // Resize joystick draw canvas
   if (_joyCtx) {
@@ -91,32 +96,32 @@ function relayout() {
     _joyCtx.canvas.height = window.innerHeight;
   }
 
-  // Joystick zone — left half of game canvas
+  // Joystick zone — left 45% of canvas
   if (_joyZone) {
     _joyZone.style.left   = r.left + 'px';
     _joyZone.style.top    = r.top  + 'px';
-    _joyZone.style.width  = (r.width / 2) + 'px';
-    _joyZone.style.height = r.height + 'px';
+    _joyZone.style.width  = (W * 0.45) + 'px';
+    _joyZone.style.height = H + 'px';
   }
 
-  // Joystick hint ring — game coord (100, 500), radius 60
+  // Joystick hint ring — 8% from left, 76% down
   if (_joyHint) {
-    const hr = Math.max(MIN, 60 * sx);
-    circlePos(_joyHint, r.left + 100 * sx, r.top + 500 * sy, hr);
+    const hr = Math.max(MIN, W * 0.055);
+    circlePos(_joyHint, r.left + W * 0.08, r.top + H * 0.76, hr);
     _joyHint.style.fontSize = Math.max(16, hr * 0.72) + 'px';
   }
 
-  // FIRE button — game coord (555, 545), radius 44
+  // FIRE button — 90% from left, 78% down
   if (_fireBtn) {
-    const fr = Math.max(MIN, 44 * sx);
-    circlePos(_fireBtn, r.left + 555 * sx, r.top + 545 * sy, fr);
+    const fr = Math.max(MIN, W * 0.055);
+    circlePos(_fireBtn, r.left + W * 0.90, r.top + H * 0.78, fr);
     _fireBtn.style.fontSize = Math.max(11, fr * 0.42) + 'px';
   }
 
-  // CAR button — game coord (460, 490), radius 34
+  // CAR button — 76% from left, 64% down
   if (_carBtn) {
-    const cr = Math.max(MIN, 34 * sx);
-    circlePos(_carBtn, r.left + 460 * sx, r.top + 490 * sy, cr);
+    const cr = Math.max(MIN, W * 0.044);
+    circlePos(_carBtn, r.left + W * 0.76, r.top + H * 0.64, cr);
     _carBtn.style.fontSize = Math.max(11, cr * 0.42) + 'px';
   }
 }
@@ -137,6 +142,7 @@ export function initMobileControls(canvas: HTMLCanvasElement): void {
   overlay.style.zIndex   = '9999';
   overlay.style.pointerEvents = 'none';
   overlay.style.overflow = 'hidden';
+  overlay.style.display  = 'none';   // hidden until GameScene calls enableMobileControls()
   document.body.appendChild(overlay);
 
   // Joystick draw canvas

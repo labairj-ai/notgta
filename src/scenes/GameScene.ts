@@ -78,6 +78,9 @@ export default class GameScene extends Phaser.Scene {
   private minimapPlayerDot!: Phaser.GameObjects.Graphics;
   private minimapCopDots!: Phaser.GameObjects.Graphics;
 
+  // Player indicator arrow (floats above player)
+  private playerArrow!: Phaser.GameObjects.Graphics;
+
   // Cop spawn timer
   private copSpawnTimer = 0;
   private shootCooldown = 0;
@@ -137,6 +140,13 @@ export default class GameScene extends Phaser.Scene {
     this.state = { health: 100, money: 0, ammo: 40, wantedLevel: 0, wantedHeat: 0, score: 0, inCar: true, gameOver: false };
     this.playerAngle = 0;
     this.playerSpeed = 0;
+
+    // Downward-pointing green arrow that floats above the player
+    this.playerArrow = this.add.graphics().setDepth(16);
+    this.playerArrow.fillStyle(0x44ff44, 0.95);
+    this.playerArrow.lineStyle(1, 0x000000, 0.6);
+    this.playerArrow.fillTriangle(-6, 0, 6, 0, 0, 10);
+    this.playerArrow.strokeTriangle(-6, 0, 6, 0, 0, 10);
   }
 
   private findRoadPos() {
@@ -355,7 +365,7 @@ export default class GameScene extends Phaser.Scene {
     if (this.state.inCar) {
       // Exit car
       this.state.inCar = false;
-      this.player.setTexture('ped');
+      this.player.setTexture('player_ped');
       this.player.setCircle(6, 2, 4);
       this.playerSpeed = 0;
     } else {
@@ -677,6 +687,9 @@ export default class GameScene extends Phaser.Scene {
   private updateMinimapDots() {
     this.minimapPlayerDot.x = this.player.x;
     this.minimapPlayerDot.y = this.player.y;
+
+    // Keep arrow above player (tip 20px above sprite center)
+    this.playerArrow.setPosition(this.player.x, this.player.y - 20);
 
     this.minimapCopDots.clear();
     for (const cop of this.cops) {

@@ -128,6 +128,7 @@ export function initMobileControls(canvas: HTMLCanvasElement): void {
   // Full-screen overlay — just a container, pointer-events:none so canvas
   // receives events everywhere except on our interactive child elements.
   const overlay = document.createElement('div');
+  overlay.id             = 'mobile-controls-overlay';
   overlay.style.position = 'fixed';
   overlay.style.top      = '0';
   overlay.style.left     = '0';

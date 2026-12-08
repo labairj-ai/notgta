@@ -134,7 +134,7 @@ export default class BootScene extends Phaser.Scene {
   }
 
   private generatePedTextures() {
-    // Regular pedestrian
+    // Regular pedestrian — blue jacket, brown skin
     const pg = this.make.graphics();
     pg.fillStyle(0x885533);
     pg.fillRect(5, 0, 6, 6);  // head
@@ -146,7 +146,7 @@ export default class BootScene extends Phaser.Scene {
     pg.generateTexture('ped', 16, 20);
     pg.destroy();
 
-    // Cop pedestrian
+    // Cop pedestrian — dark navy, gold badge
     const cg = this.make.graphics();
     cg.fillStyle(0xddbb99);
     cg.fillRect(5, 0, 6, 6);
@@ -155,11 +155,36 @@ export default class BootScene extends Phaser.Scene {
     cg.fillStyle(0x1133aa);
     cg.fillRect(3, 14, 4, 6);
     cg.fillRect(9, 14, 4, 6);
-    // Badge
     cg.fillStyle(0xffdd00);
-    cg.fillRect(7, 7, 3, 3);
+    cg.fillRect(7, 7, 3, 3);  // badge
     cg.generateTexture('cop_ped', 16, 20);
     cg.destroy();
+
+    // Player on-foot — clearly the protagonist:
+    //   light skin, orange-red jacket, dark jeans, white sneakers
+    const pp = this.make.graphics();
+    // Hair (dark cap/hair)
+    pp.fillStyle(0x221100);
+    pp.fillRect(4, 0, 8, 2);
+    // Head (light skin)
+    pp.fillStyle(0xffcc99);
+    pp.fillRect(5, 1, 6, 5);
+    // Jacket (bright orange-red — unmistakable protagonist colour)
+    pp.fillStyle(0xff5500);
+    pp.fillRect(3, 6, 10, 9);
+    // Jacket stripe down center
+    pp.fillStyle(0xffffff);
+    pp.fillRect(7, 7, 2, 7);
+    // Dark jeans
+    pp.fillStyle(0x223366);
+    pp.fillRect(3, 15, 4, 5);
+    pp.fillRect(9, 15, 4, 5);
+    // White sneakers
+    pp.fillStyle(0xffffff);
+    pp.fillRect(2, 18, 5, 2);
+    pp.fillRect(9, 18, 5, 2);
+    pp.generateTexture('player_ped', 16, 20);
+    pp.destroy();
   }
 
   private generatePickupTextures() {

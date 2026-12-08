@@ -2,15 +2,56 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
   <title>NotGTA</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body { background: #111; display: flex; justify-content: center; align-items: center; min-height: 100vh; overflow: hidden; }
     canvas { display: block; image-rendering: pixelated; }
+
+    /* ── Landscape enforcement ─────────────────────────────────────── */
+    #landscape-required {
+      display: none;
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: #111;
+      z-index: 999999;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #FFD700;
+      font-family: monospace;
+      text-align: center;
+      gap: 18px;
+    }
+    #landscape-required .icon { font-size: 72px; animation: spin 2s linear infinite; }
+    #landscape-required .msg  { font-size: 22px; }
+    #landscape-required .sub  { font-size: 14px; color: #aaa; }
+    @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+    @media (orientation: portrait) {
+      #landscape-required         { display: flex; }
+      canvas                      { display: none; }
+      #mobile-controls-overlay    { display: none !important; }
+    }
   </style>
 </head>
 <body>
+  <div id="landscape-required">
+    <div class="icon">📱</div>
+    <div class="msg">ROTATE YOUR DEVICE</div>
+    <div class="sub">NOT GTA requires landscape mode</div>
+  </div>
   <script type="module" src="/src/main.ts"></script>
+  <script>
+    // Try to lock orientation programmatically (works on Android Chrome in fullscreen)
+    function tryLockLandscape() {
+      if (screen.orientation && screen.orientation.lock) {
+        screen.orientation.lock('landscape').catch(() => {});
+      }
+    }
+    tryLockLandscape();
+    document.addEventListener('fullscreenchange', tryLockLandscape);
+  </script>
 </body>
 </html>

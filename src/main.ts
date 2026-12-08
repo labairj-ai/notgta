@@ -7,8 +7,11 @@ import UIScene from './scenes/UIScene';
 import GameOverScene from './scenes/GameOverScene';
 import { initMobileControls } from './mobile-controls';
 
-// Match game resolution to the actual visible viewport so there are no black bars
-setGameDimensions(window.innerWidth, window.innerHeight);
+// Always use landscape dimensions so the game loads correctly regardless of orientation
+setGameDimensions(
+  Math.max(window.innerWidth, window.innerHeight),
+  Math.min(window.innerWidth, window.innerHeight),
+);
 
 const config: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,

@@ -8,7 +8,6 @@
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html { height: 100%; }
     body {
-      /* position:fixed+inset avoids the iOS Safari 100vh-includes-chrome bug */
       position: fixed; top: 0; left: 0; right: 0; bottom: 0;
       background: #111;
       display: flex; justify-content: center; align-items: center;
@@ -16,12 +15,12 @@
     }
     canvas { display: block; image-rendering: pixelated; }
 
-    /* ── Landscape enforcement ─────────────────────────────────────── */
+    /* ── Landscape suggestion overlay ───────────────────────────────── */
     #landscape-required {
       display: none;
       position: fixed;
       top: 0; left: 0; right: 0; bottom: 0;
-      background: #111;
+      background: rgba(0,0,0,0.92);
       z-index: 999999;
       flex-direction: column;
       align-items: center;
@@ -30,28 +29,29 @@
       font-family: monospace;
       text-align: center;
       gap: 18px;
+      cursor: pointer;
     }
     #landscape-required .icon { font-size: 72px; animation: spin 2s linear infinite; }
     #landscape-required .msg  { font-size: 22px; }
     #landscape-required .sub  { font-size: 14px; color: #aaa; }
+    #landscape-required .skip { font-size: 13px; color: #666; margin-top: 24px; }
     @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 
     @media (orientation: portrait) {
-      #landscape-required         { display: flex; }
-      canvas                      { display: none; }
-      #mobile-controls-overlay    { display: none !important; }
+      #landscape-required      { display: flex; }
+      #mobile-controls-overlay { display: none !important; }
     }
   </style>
 </head>
 <body>
-  <div id="landscape-required">
+  <div id="landscape-required" onclick="this.style.display='none'">
     <div class="icon">📱</div>
     <div class="msg">ROTATE YOUR DEVICE</div>
-    <div class="sub">NOT GTA requires landscape mode</div>
+    <div class="sub">NOT GTA plays best in landscape mode</div>
+    <div class="skip">— TAP ANYWHERE TO CONTINUE ANYWAY —</div>
   </div>
   <script type="module" src="/src/main.ts"></script>
   <script>
-    // Try to lock orientation programmatically (works on Android Chrome in fullscreen)
     function tryLockLandscape() {
       if (screen.orientation && screen.orientation.lock) {
         screen.orientation.lock('landscape').catch(() => {});

@@ -66,13 +66,17 @@ export default class MenuScene extends Phaser.Scene {
     });
 
     // Start button
-    const startBtn = this.add.text(GAME_WIDTH / 2, GAME_HEIGHT - 70, '[ PRESS ENTER OR CLICK TO START ]', {
+    const startBtn = this.add.text(GAME_WIDTH / 2, GAME_HEIGHT - 70, '[ TAP HERE OR PRESS ENTER TO START ]', {
       fontSize: '22px',
       fontFamily: 'monospace',
       color: '#ffffff',
       stroke: '#FFD700',
       strokeThickness: 2,
-    }).setOrigin(0.5).setInteractive();
+    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+
+    // Invisible full-canvas tap target so any tap on the game area starts
+    this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0)
+      .setInteractive();
 
     // Blink
     this.tweens.add({
@@ -84,8 +88,13 @@ export default class MenuScene extends Phaser.Scene {
       ease: 'Linear',
     });
 
-    const startGame = () => this.scene.start('GameScene');
-    startBtn.on('pointerdown', startGame);
+    let started = false;
+    const startGame = () => {
+      if (started) return;
+      started = true;
+      this.scene.start('GameScene');
+    };
+    this.input.on('pointerdown', startGame);
     this.input.keyboard?.on('keydown-ENTER', startGame);
     this.input.keyboard?.on('keydown-SPACE', startGame);
   }
